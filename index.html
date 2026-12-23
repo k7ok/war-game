@@ -1,36 +1,283 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-
-    <title>المعركة الأخيرة</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>المعركة الأخيرة 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17251b;color:white;font-family:Arial;overflow:hidden}
+#game-container{position:fixed;inset:0}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;z-index:3;pointer-events:none}
+.panel{background:#101b18dd;padding:12px 17px;border-radius:12px;font-weight:bold}
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 20px;z-index:4;direction:ltr}
+#pad{display:grid;grid-template-columns:55px 55px 55px;grid-template-rows:55px 55px;gap:5px}
+button{border:1px solid #ffffff55;background:#243a30dd;color:white;border-radius:14px;font-size:22px;touch-action:none}
+#up{grid-column:2}
+#left{grid-column:1;grid-row:2}
+#down{grid-column:2;grid-row:2}
+#right{grid-column:3;grid-row:2}
+#fire{width:85px;height:85px;border-radius:50%;background:#a83225;font-size:17px;font-weight:bold}
+#message{position:fixed;top:42%;width:100%;text-align:center;z-index:5;font-size:28px;font-weight:bold;display:none}
+#restart{margin-top:15px;padding:12px 25px;background:#287b4a}
+</style>
 </head>
-
 <body>
+<div id="game-container"></div>
+<div id="hud">
+ <div class="panel">النقاط: <span id="score">0</span></div>
+ <div class="panel">الصحة: <span id="health">100</span>%</div>
+</div>
+<div id="controls">
+ <div id="pad">
+  <button id="up">▲</button>
+  <button id="left">◀</button>
+  <button id="down">▼</button>
+  <button id="right">▶</button>
+ </div>
+ <button id="fire">إطلاق</button>
+</div>
+<div id="message">
+ انتهت اللعبة
+<br>
+<button id="restart">إعادة اللعب</button>
+</div>
 
-    <h2>المعركة الأخيرة</h2>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-    <div class="game-container">
-        <canvas id="gameCanvas"></canvas>
-    </div>
+const container=document.getElementById('game-container');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x263b2b);
+scene.fog=new THREE.Fog(0x263b2b,25,65);
 
-    <div class="controls">
-        <div class="movement">
-            <button id="up">⬆️</button>
-            <div>
-                <button id="left">⬅️</button>
-                <button id="down">⬇️</button>
-                <button id="right">➡️</button>
-            </div>
-        </div>
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);
+camera.position.set(0,25,17);
+camera.lookAt(0,0,0);
 
-        <button id="fire" class="fire">إطلاق</button>
-    </div>
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+container.appendChild(renderer.domElement);
 
-    <script src="game.js"></script>
+scene.add(new THREE.HemisphereLight(0xffffff,0x526044,2));
+const light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(-8,15,8);
+light.castShadow=true;
+scene.add(light);
 
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(100,100),
+ new THREE.MeshStandardMaterial({color:0x405b3c})
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// أرضية وساحة
+const grid=new THREE.GridHelper(100,50,0x71805c,0x526747);
+grid.position.y=.02;
+scene.add(grid);
+
+for(let i=0;i<45;i++){
+ const rock=new THREE.Mesh(
+  new THREE.DodecahedronGeometry(.3+Math.random()*.5),
+  new THREE.MeshStandardMaterial({color:0x666957})
+ );
+ rock.position.set((Math.random()-.5)*45,.2,(Math.random()-.5)*45);
+ rock.castShadow=true;
+ scene.add(rock);
+}
+
+function soldier(color=0x667b39){
+ const group=new THREE.Group();
+ const uniform=new THREE.MeshStandardMaterial({color,roughness:.9});
+ const dark=new THREE.MeshStandardMaterial({color:0x303b28});
+ const skin=new THREE.MeshStandardMaterial({color:0xc69a72});
+ function part(geo,mat,x,y,z){
+  const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);
+  m.castShadow=true;
+  group.add(m);
+  return m;
+ }
+ // الجسم
+ part(new THREE.CylinderGeometry(.34,.42,.8,10),uniform,0,.95,0);
+ // الرأس والخوذة
+ part(new THREE.SphereGeometry(.25,12,10),skin,0,1.53,0);
+ part(new THREE.SphereGeometry(.29,12,8,0,Math.PI*2,0,Math.PI*.55),dark,0,1.66,0);
+ // حقيبة الظهر
+ part(new THREE.BoxGeometry(.45,.58,.2),dark,0,1.02,.37);
+ // الأرجل
+ part(new THREE.CylinderGeometry(.13,.15,.65,8),dark,-.19,.35,0);
+ part(new THREE.CylinderGeometry(.13,.15,.65,8),dark,.19,.35,0);
+ // الذراعان
+ part(new THREE.CylinderGeometry(.1,.12,.58,8),uniform,-.43,1.05,-.08).rotation.z=-.5;
+ part(new THREE.CylinderGeometry(.1,.12,.58,8),uniform,.43,1.05,-.08).rotation.z=.5;
+ // أداة خيالية أمامية
+ part(new THREE.BoxGeometry(.13,.13,.95),dark,0,1.15,-.58);
+ part(new THREE.BoxGeometry(.22,.16,.25),dark,0,1.15,-.2);
+ return group;
+}
+
+const player=soldier();
+scene.add(player);
+player.position.set(0,0,0);
+
+let score=0,health=100,gameOver=false;
+let enemies=[],bullets=[];
+const keys={up:false,down:false,left:false,right:false};
+let lastShot=0;
+
+function makeEnemy(){
+ if(gameOver)return;
+ const e=soldier(0x70433b);
+ const a=Math.random()*Math.PI*2;
+ const d=13+Math.random()*5;
+ e.position.set(Math.cos(a)*d,0,Math.sin(a)*d);
+ scene.add(e);
+ enemies.push({mesh:e,speed:1.1+Math.random()*.6});
+}
+
+function shoot(){
+ if(gameOver)return;
+ const now=performance.now();
+ if(now-lastShot<250)return;
+ lastShot=now;
+ const b=new THREE.Mesh(
+  new THREE.SphereGeometry(.12,8,8),
+  new THREE.MeshBasicMaterial({color:0xffdf62})
+ );
+ b.position.set(player.position.x,1.1,player.position.z-.8);
+ scene.add(b);
+ bullets.push({mesh:b,life:0});
+}
+
+function bindButton(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener('pointerdown',e=>{
+  e.preventDefault();keys[key]=true;
+ });
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>
+  b.addEventListener(ev,()=>keys[key]=false)
+ );
+}
+bindButton('up','up');
+bindButton('down','down');
+bindButton('left','left');
+bindButton('right','right');
+document.getElementById('fire').addEventListener('pointerdown',e=>{
+ e.preventDefault();shoot();
+});
+
+addEventListener('keydown',e=>{
+ if(e.key==='ArrowUp'||e.key==='w')keys.up=true;
+ if(e.key==='ArrowDown'||e.key==='s')keys.down=true;
+ if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
+ if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
+ if(e.code==='Space')shoot();
+});
+addEventListener('keyup',e=>{
+ if(e.key==='ArrowUp'||e.key==='w')keys.up=false;
+ if(e.key==='ArrowDown'||e.key==='s')keys.down=false;
+ if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
+ if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
+});
+
+function endGame(){
+ gameOver=true;
+ document.getElementById('message').style.display='block';
+}
+document.getElementById('restart').onclick=()=>location.reload();
+
+const clock=new THREE.Clock();
+let spawnTimer=0;
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+
+ if(!gameOver){
+  const direction=new THREE.Vector3(
+   Number(keys.right)-Number(keys.left),0,
+   Number(keys.down)-Number(keys.up)
+  );
+  if(direction.length()>0){
+   direction.normalize();
+   player.position.addScaledVector(direction,5*dt);
+   player.rotation.y=Math.atan2(direction.x,direction.z)+Math.PI;
+  }
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-18,18);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-18,18);
+
+  spawnTimer+=dt;
+  if(spawnTimer>2.5){
+   spawnTimer=0;
+   makeEnemy();
+  }
+
+  bullets.forEach(b=>{
+   b.mesh.position.z-=13*dt;
+   b.life+=dt;
+  });
+
+  bullets=bullets.filter(b=>{
+   if(b.life>1.5){scene.remove(b.mesh);return false;}
+   return true;
+  });
+
+  enemies.forEach(e=>{
+   const dx=player.position.x-e.mesh.position.x;
+   const dz=player.position.z-e.mesh.position.z;
+   const distance=Math.sqrt(dx*dx+dz*dz);
+   if(distance>0.8){
+    e.mesh.position.x+=dx/distance*e.speed*dt;
+    e.mesh.position.z+=dz/distance*e.speed*dt;
+    e.mesh.rotation.y=Math.atan2(dx,dz);
+   }else{
+    health-=20*dt;
+    document.getElementById('health').textContent=Math.max(0,Math.ceil(health));
+   }
+
+   bullets.forEach(b=>{
+    const dist=b.mesh.position.distanceTo(
+     new THREE.Vector3(e.mesh.position.x,1,e.mesh.position.z)
+    );
+    if(dist<.8&&!e.dead&&!b.dead){
+     e.dead=true;b.dead=true;
+     score+=10;
+     document.getElementById('score').textContent=score;
+    }
+   });
+  });
+
+  enemies=enemies.filter(e=>{
+   if(e.dead){scene.remove(e.mesh);return false;}
+   return true;
+  });
+  bullets=bullets.filter(b=>{
+   if(b.dead){scene.remove(b.mesh);return false;}
+   return true;
+  });
+
+  if(health<=0)endGame();
+ }
+
+ camera.position.x=player.position.x;
+ camera.position.z=player.position.z+17;
+ camera.position.y=25;
+ camera.lookAt(player.position.x,0,player.position.z);
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
 </body>
 </html>
